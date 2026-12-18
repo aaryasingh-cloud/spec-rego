@@ -1,10 +1,9 @@
-// L046-sort: sort. Its row is in DESIGN.md "Leaves". The seed's stub: everything it registers throws this leaf's
-// not-implemented RegoError; the leaf's pull request replaces it whole.
-
-import { notImplemented } from '../core/errors.js';
 import { defineBuiltin } from '../core/registry.js';
+import { operandOf } from '../core/operands.js';
+import { arrayOf, compare } from '../core/value.js';
 
-const LEAF = 'L046-sort';
-const stub = () => notImplemented(LEAF);
-
-defineBuiltin('sort', { fn: stub });
+function sort([v]) {
+  operandOf('sort', 1, v, 'set', 'array');
+  return arrayOf([...v].sort(compare));
+}
+defineBuiltin('sort', { fn: sort });
