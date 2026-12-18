@@ -17,8 +17,22 @@ const reviews = [];
  * there; a leaf that knows the refusal to be none of OPA's (the stage's check does not know a construct the leaf
  * brings) answers true, and the compiler goes on with the next stage. Otherwise the error stands.
  */
+// A review can itself run a later compile check and report its errors.
+// Let a leaf refine that replacement diagnostic without losing other errors.
+const replacementReviews = [];
+export function onReviewError(review) {
+  replacementReviews.push(review);
+}
+
 export function onStageError(review) {
-  reviews.push(review);
+  reviews.push((name, error, program) => {
+    try {
+      return review(name, error, program);
+    } catch (replacement) {
+      if (replacementReviews.some((refine) => refine(name, replacement, program) === true)) return true;
+      throw replacement;
+    }
+  });
 }
 
 const finishers = [];
