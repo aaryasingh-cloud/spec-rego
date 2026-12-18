@@ -1,16 +1,25 @@
-// L042-bits: bits.and, bits.or, bits.xor, bits.negate, bits.lsh, bits.rsh over arbitrary-precision integers. Its row
-// is in DESIGN.md "Leaves". The seed's stub: everything it registers throws this leaf's not-implemented RegoError;
-// the leaf's pull request replaces it whole.
-
-import { notImplemented } from '../core/errors.js';
 import { defineBuiltin } from '../core/registry.js';
+import { operandOf, operandError } from '../core/operands.js';
+import { num, toBigInt } from '../core/number.js';
 
-const LEAF = 'L042-bits';
-const stub = () => notImplemented(LEAF);
-
-defineBuiltin('bits.and', { fn: stub });
-defineBuiltin('bits.or', { fn: stub });
-defineBuiltin('bits.xor', { fn: stub });
-defineBuiltin('bits.negate', { fn: stub });
-defineBuiltin('bits.lsh', { fn: stub });
-defineBuiltin('bits.rsh', { fn: stub });
+function integer(name, pos, value) {
+  operandOf(name, pos, value, 'number');
+  const n = toBigInt(value);
+  if (n === null) throw operandError(name, pos, 'must be integer number but got floating-point number');
+  return n;
+}
+function operate(name, values) {
+  const a = integer(name, 1, values[0]);
+  if (name === 'bits.negate') return num(~a);
+  const b = integer(name, 2, values[1]);
+  if (name === 'bits.and') return num(a & b);
+  if (name === 'bits.or') return num(a | b);
+  if (name === 'bits.xor') return num(a ^ b);
+  if (b < 0n) throw operandError(name, 2, 'must be an unsigned integer number but got a negative integer');
+  if (b > 100000n) return undefined;
+  if (name === 'bits.lsh') return num(a << b);
+  return num(a >> b);
+}
+for (const name of ['bits.and', 'bits.or', 'bits.xor', 'bits.negate', 'bits.lsh', 'bits.rsh']) {
+  defineBuiltin(name, { fn: (values) => operate(name, values) });
+}
