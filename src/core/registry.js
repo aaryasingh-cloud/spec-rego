@@ -59,7 +59,44 @@ const infixIn = (p, left, token) => inOrRef(read('infix', 'in'), p, left, token)
  * The parse function under `key` in `table`, or undefined. The infix `in` always has one: core's, which reads an
  * `in` with a dot behind it as a name and hands every other to the function registered for it (keyword-refs.js).
  */
-export const syntaxOf = (table, key) => (table === 'infix' && key === 'in' ? infixIn : read(table, key));
+// Only dispatch `some ... in` to L024 when `in` separates the some
+// pattern from its domain. An ordinary `some x, y` stays with the existing
+// `some` grammar; a malformed membership must not be retried as a different
+// declaration after L024 reports a parse error.
+function hasSomeIn(p) {
+  const close = [];
+  const opens = { '(': ')', '[': ']', '{': '}' };
+  for (let offset = 0; ; offset += 1) {
+    const token = p.peek(offset);
+    const key = token.value;
+    if (token.type === 'eof' || (close.length === 0
+      && (key === ';' || key === 'with' || key === '}' || (offset > 0 && token.nl)))) return false;
+    if (close.length === 0 && key === 'in' && p.peek(offset - 1).value !== '.') return true;
+    if (opens[key]) close.push(opens[key]);
+    else if (key === close[close.length - 1]) close.pop();
+  }
+}
+
+export const syntaxOf = (table, key) => {
+  if (table === 'infix' && key === 'in') return infixIn;
+  if (table !== 'literal' || key !== 'some') return read(table, key);
+  const declared = read('literal', 'some');
+  const membership = read('literal', 'some in');
+  if (membership === undefined || declared === undefined) return declared;
+  return (p, token) => {
+    if (!hasSomeIn(p)) return declared(p, token);
+    const parsed = membership(p, token);
+    if (parsed.kind !== 'SomeIn' || parsed.key !== null || parsed.value.kind !== 'Call') return parsed;
+    // A computed term in `some f(x) in domain` is a membership predicate, not
+    // a variable pattern to be matched through the SomeIn declaration engine.
+    const name = 'internal.member_2';
+    return { kind: 'Expr', text: parsed.text,
+      term: { kind: 'Call', text: parsed.text,
+        fn: { kind: 'Ref', text: name, head: { kind: 'Var', name, text: name }, path: [] },
+        args: [parsed.value, parsed.domain], target: null, infix: 'in' },
+      negated: false, with: [] };
+  };
+};
 
 define('lexeme', '.', lexDot);
 
