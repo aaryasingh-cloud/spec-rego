@@ -1,13 +1,25 @@
-// L058-case-reverse: lower, upper (Go's per-rune case maps), strings.reverse. Its row is in DESIGN.md "Leaves". The
-// seed's stub: everything it registers throws this leaf's not-implemented RegoError; the leaf's pull request replaces
-// it whole.
-
-import { notImplemented } from '../core/errors.js';
+// L058-case-reverse: Go per-rune case conversion and Unicode code-point reversal.
+import { operandOf } from '../core/operands.js';
 import { defineBuiltin } from '../core/registry.js';
 
-const LEAF = 'L058-case-reverse';
-const stub = () => notImplemented(LEAF);
+function simpleCase(text, upper) {
+  let result = '';
+  for (const ch of text) {
+    const mapped = upper ? ch.toUpperCase() : ch.toLowerCase();
+    if ([...mapped].length === 1) result += mapped;
+    else if (!upper && ch === '\u0130') result += 'i';
+    else result += ch;
+  }
+  return result;
+}
 
-defineBuiltin('lower', { fn: stub });
-defineBuiltin('upper', { fn: stub });
-defineBuiltin('strings.reverse', { fn: stub });
+function define(name, fn) {
+  defineBuiltin(name, { fn: ([text]) => {
+    operandOf(name, 1, text, 'string');
+    return fn(text);
+  } });
+}
+
+define('lower', (text) => simpleCase(text, false));
+define('upper', (text) => simpleCase(text, true));
+define('strings.reverse', (text) => [...text].reverse().join(''));
