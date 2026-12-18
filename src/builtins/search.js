@@ -1,14 +1,38 @@
-// L059-search: contains, indexof, indexof_n, strings.count (code point indices). Its row is in DESIGN.md "Leaves".
-// The seed's stub: everything it registers throws this leaf's not-implemented RegoError; the leaf's pull request
-// replaces it whole.
-
-import { notImplemented } from '../core/errors.js';
 import { defineBuiltin } from '../core/registry.js';
+import { operandOf, builtinError } from '../core/operands.js';
+import { num } from '../core/number.js';
+import { arrayOf } from '../core/value.js';
 
-const LEAF = 'L059-search';
-const stub = () => notImplemented(LEAF);
-
-defineBuiltin('contains', { fn: stub });
-defineBuiltin('indexof', { fn: stub });
-defineBuiltin('indexof_n', { fn: stub });
-defineBuiltin('strings.count', { fn: stub });
+function strings(name, [a, b]) {
+  return [operandOf(name, 1, a, 'string'), operandOf(name, 2, b, 'string')];
+}
+function indices(name, args, first) {
+  const [a, b] = strings(name, args);
+  if (b === '') throw builtinError(name, 'empty search character');
+  const out = [];
+  let offset = 0;
+  for (;;) {
+    const i = a.indexOf(b, offset);
+    if (i < 0) break;
+    out.push(num([...a.slice(0, i)].length));
+    if (first) break;
+    offset = i + 1;
+  }
+  return first ? out[0] ?? num(-1) : arrayOf(out);
+}
+function count(args) {
+  const [a, b] = strings('strings.count', args);
+  if (b === '') return num([...a].length + 1);
+  let total = 0;
+  let offset = 0;
+  for (;;) {
+    const i = a.indexOf(b, offset);
+    if (i < 0) return num(total);
+    total += 1;
+    offset = i + b.length;
+  }
+}
+defineBuiltin('contains', { fn: (args) => { const [a, b] = strings('contains', args); return a.includes(b); } });
+defineBuiltin('indexof', { fn: (args) => indices('indexof', args, true) });
+defineBuiltin('indexof_n', { fn: (args) => indices('indexof_n', args, false) });
+defineBuiltin('strings.count', { fn: count });
