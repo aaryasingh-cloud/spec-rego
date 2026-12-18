@@ -1,11 +1,16 @@
-// L045-min-max: max, min over arrays and sets. Its row is in DESIGN.md "Leaves". The seed's stub: everything it
-// registers throws this leaf's not-implemented RegoError; the leaf's pull request replaces it whole.
-
-import { notImplemented } from '../core/errors.js';
 import { defineBuiltin } from '../core/registry.js';
+import { operandOf } from '../core/operands.js';
+import { compare, isArray } from '../core/value.js';
 
-const LEAF = 'L045-min-max';
-const stub = () => notImplemented(LEAF);
+function extreme(name, [input], direction) {
+  operandOf(name, 1, input, 'set', 'array');
+  let best;
+  for (const value of input) {
+    if (best === undefined || compare(value, best) * direction > 0 ||
+        (isArray(input) && direction === 1 && compare(value, best) === 0)) best = value;
+  }
+  return best;
+}
 
-defineBuiltin('max', { fn: stub });
-defineBuiltin('min', { fn: stub });
+defineBuiltin('min', { fn: (args) => extreme('min', args, -1) });
+defineBuiltin('max', { fn: (args) => extreme('max', args, 1) });
